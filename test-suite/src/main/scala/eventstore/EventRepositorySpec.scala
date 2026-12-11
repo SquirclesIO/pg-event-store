@@ -194,6 +194,36 @@ object EventRepositorySpec {
             )
           } yield assertCompletes
         },
+        test("should not fail when two aggregates with different names use the same aggregateId") {
+          implicit val implicitEvent1Encoder: Encoder[Event1] = codecs.event1Encoder
+          implicit val implicitEvent1Decoder: Decoder[Event1] = codecs.event1Decoder
+          for {
+            firstStreamId <- AggregateId.generate.map(aggregateId => {
+              EventStreamId(
+                aggregateId = aggregateId,
+                aggregateName = AggregateName("Foo")
+              )
+            })
+            secondStreamId = EventStreamId(
+              aggregateId = firstStreamId.aggregateId,
+              aggregateName = AggregateName("Bar")
+            )
+            eventStream1 <- (A: Event1).asRepositoryWriteEvent(
+              streamId = firstStreamId,
+              metadata = Metadata(migratedAt = Instant.parse("2007-12-03T10:15:30.00Z"), sourceGlobalVersion = 112L)
+            )
+            _ <- ZIO.serviceWithZIO[EventRepository[Decoder, Encoder]](
+              _.saveEvents(firstStreamId, Seq(eventStream1))
+            )
+            eventStream2 <- (A: Event1).asRepositoryWriteEvent(
+              streamId = secondStreamId,
+              metadata = Metadata(migratedAt = Instant.parse("2007-12-03T10:15:30.00Z"), sourceGlobalVersion = 112L)
+            )
+            _ <- ZIO.serviceWithZIO[EventRepository[Decoder, Encoder]](
+              _.saveEvents(secondStreamId, Seq(eventStream2))
+            )
+          } yield assertCompletes
+        },
         test("should fail when first event has Version > Version.initial") {
           implicit val implicitEvent1Encoder: Encoder[Event1] = codecs.event1Encoder
           implicit val implicitEvent1Decoder: Decoder[Event1] = codecs.event1Decoder

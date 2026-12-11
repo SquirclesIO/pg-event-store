@@ -15,5 +15,5 @@ create table events
 alter sequence eventStoreVersion_seq OWNED by events.eventStoreVersion;
 alter table events
     add primary key (eventStoreVersion);
-create unique index on events USING btree (aggregateid, aggregateVersion);
+create unique index on events USING btree (aggregatename, aggregateid, aggregateVersion);
 create index on events (aggregatename, aggregateid);
